@@ -1,22 +1,31 @@
 module multimedia_alu (
     input wire [24:0] instr,
-    input wire [127:0] rs1,
-    input wire [127:0] rs2,
-    input wire [127:0] rs3,
+    input wire [127:0] rs1_fwd,
+    input wire [127:0] rs1_og,
+    input wire [127:0] rs2_fwd,
+    input wire [127:0] rs2_og,
+    input wire [127:0] rs3_fwd,
+    input wire [127:0] rs3_og,
     input wire [127:0] rd,
+    input wire fwd_sel1,
+    input wire fwd_sel2,
+    input wire fwd_sel3,
     output reg [127:0] result,
-    output reg reg_write
+    output reg regWrt
 );
+
+    wire [127:0] rs1;
+    wire [127:0] rs2;
+    wire [127:0] rs3;
+    
+    // Muxes
+    assign rs1 = (fwd_sel1) ? rs1_fwd : rs1_og;
+    assign rs2 = (fwd_sel2) ? rs2_fwd : rs2_og;
+    assign rs3 = (fwd_sel3) ? rs3_fwd : rs3_og;
 
     wire is_li = ~instr[24];
     wire is_R3 = (instr[24] && ~instr[23]);
     wire is_R4 = (instr[24] && instr[23]);
-
-    // Shared fields
-    wire [4:0] rs3i = instr[19:15];
-    wire [4:0] rs2i = instr[14:10];
-    wire [4:0] rs1i = instr[9:5];
-    wire [4:0] rdi = instr[4:0];
 
     // Load immediate instruction fields
     wire [2:0] li_index = instr[23:21];
@@ -52,7 +61,7 @@ module multimedia_alu (
     always @ (*) begin
         // Default
         result = 128'd0;
-        reg_write = 1'b1;
+        regWrt = 1'b1;
 
         // Check instruction type
         if (is_li) begin
@@ -90,7 +99,7 @@ module multimedia_alu (
             end
         end else if (is_R3) begin
             case (r3_opcode[3:0])
-                NOP : reg_write = 1'b0;
+                NOP : regWrt = 1'b0;
                 ABSDB : begin
                     for (int i = 0; i < 16; i = i + 1)
                         result[i*8 +: 8] = (rs1[i*8 +: 8] > rs2[i*8 +: 8]) ? 

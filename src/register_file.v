@@ -8,7 +8,8 @@ module register_file (
     output reg [127:0] rs1,
     output reg [127:0] rs2,
     output reg [127:0] rs3,
-    output reg [127:0] rd
+    output reg [127:0] rd,
+    output reg []
 );
     reg [127:0] registers [0:31] ;
     
