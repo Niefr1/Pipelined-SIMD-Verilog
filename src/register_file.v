@@ -1,7 +1,7 @@
 module register_file (
     input wire [24:0] instr_in,
     input wire regWrt,
-    input wire [4:0] rd_index,
+    input wire [4:0] rd_index_WB,
     input wire clk,
     input wire reset,
     input wire [127:0] ALU_result,
@@ -9,9 +9,11 @@ module register_file (
     output reg [127:0] rs2,
     output reg [127:0] rs3,
     output reg [127:0] rd,
-    output reg []
+    output wire [4:0] rd_index_ID
 );
-    reg [127:0] registers [0:31] ;
+    reg [127:0] registers [0:31];
+
+    assign rd_index_ID = instr_in[4:0];
     
     always @ (*) begin : Reads
         rs1 = 128'd0;
@@ -40,7 +42,7 @@ module register_file (
                 registers[i] <= 128'd0;
             end
         end else if (regWrt == 1'b1) begin
-            registers[rd_index] <= ALU_result;
+            registers[rd_index_WB] <= ALU_result;
         end
     end
 endmodule
