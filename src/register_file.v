@@ -14,6 +14,10 @@ module register_file (
     reg [127:0] registers [0:31];
 
     assign rd_index_ID = instr_in[4:0];
+
+    function [127:0] read_reg(input [4:0] idx);
+        read_reg = (regWrt && rd_index_WB == idx) ? ALU_result : registers[idx];
+    endfunction
     
     always @ (*) begin : Reads
         rs1 = 128'd0;
@@ -21,13 +25,15 @@ module register_file (
         rs3 = 128'd0;
         rd = 128'd0;
 
+        // R4
         if (instr_in[24:23] == 2'b10) begin
-            rs1 = registers[instr_in[9:5]];
-            rs2 = registers[instr_in[14:10]]; 
-            rs3 = registers[instr_in[19:15]];
-            rd = registers[instr_in[4:0]]; 
+            rs1 = read_reg(instr_in[9:5]);
+            rs2 = read_reg(instr_in[14:10]); 
+            rs3 = read_reg(instr_in[19:15]);
+            rd = read_reg(instr_in[4:0]); 
         end
 
+        // R3
         if (instr_in[24:23] == 2'b11) begin
             rs1 = registers[instr_in[9:5]];
             rs2 = registers[instr_in[14:10]];

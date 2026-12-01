@@ -1,138 +1,156 @@
 # Pipelined SIMD Multimedia Unit
 
-A 4-stage pipelined SIMD multimedia processor implemented in Verilog. It is a ground-up redo of an earlier VHDL design, with a cleaner architecture, a merged ALU, and fixes for the datapath mistakes in the original.
+A 4-stage pipelined SIMD multimedia unit written in Verilog. It is a ground-up redo of an earlier VHDL design, with a cleaner architecture, a single merged ALU, and fixes for datapath mistakes in the original.
+
+> **Status:** the individual modules are written, but they are not wired together yet (`src/top.v` is empty) and there are no testbenches yet. See [Status](#status) and [Known Issues](#known-issues).
 
 ## Overview
 
-The unit executes packed (SIMD) multimedia operations on wide registers, fetching instructions from an on-chip instruction buffer and running them through a pipeline with data forwarding to resolve hazards. A control register holds `[the unit's control/status state]` and is visible to the rest of the pipeline. It supports three instruction classes:
+The unit runs packed (SIMD) operations on 128-bit registers. Instructions are 25 bits wide and are fetched from an on-chip instruction buffer, then pass through four stages: **Instruction Fetch → Instruction Decode → Execute → Write Back**. A forwarding unit sends the Write Back result straight to the Execute stage to resolve read-after-write hazards. There are three instruction formats:
 
-- **Load immediate (loadi):** writes an immediate value into a field of a register
-- **R3-format:** three-register SIMD operations
-- **R4-format:** four-register operations such as multiply-add and multiply-subtract
-
-## Features
-
-- 4-stage pipeline: `[IF / ID / EX / WB, adjust to your stage names]`
-- Register file of `[N x W-bit]` registers with `[number]` read ports and `[number]` write port
-- Instruction buffer of `[N]` entries, `[W]` bits each
-- Control register implemented as a dedicated module, `[describe what it controls or reports, e.g. status flags, operating mode, pipeline enable]`
-- Single merged multimedia ALU handling R3, R4, and loadi operations
-- Load-immediate integrated into the register file write path
-- Data forwarding to resolve RAW hazards without unnecessary stalls
-- Self-checking testbenches for each module
+- **Load immediate (LI):** writes a 16-bit immediate into one of the eight 16-bit fields of `rd`, leaving the other fields unchanged
+- **R4:** signed multiply-add / multiply-subtract with saturation, `rd = rs1 ± rs2 × rs3`
+- **R3:** two-operand SIMD operations (arithmetic, logic, counting, shifts and rotates)
 
 ## Architecture
 
 ```
-          +--------+     +--------+     +--------+     +--------+
- PC ----> |   IF   | --> |   ID   | --> |   EX   | --> |   WB   |
-          | Instr. |     | Reg.   |     | Multi- |     | Reg.   |
-          | Buffer |     | File   |     | media  |     | File   |
-          |        |     | Read   |     | ALU    |     | Write  |
-          +--------+     +--------+     +--------+     +--------+
-                              ^              |              |
-                              +---- forwarding paths -------+
-
-                        +------------------+
-                        |  Control Register |  <---> [pipeline / ALU]
-                        +------------------+
+   Instruction        Instruction        Execute            Write Back
+   Fetch              Decode
+ +-------------+    +-------------+    +---------------+    +-------------+
+ | Instruction |    |  Register   |    |  Forwarding   |    |  Register   |
+ |   Buffer    |-+->|    File     |-+->|  muxes + ALU  |-+->| File write  |
+ | 64 x 25-bit | |  |  (read)     | |  |               | |  |             |
+ +-------------+ |  +-------------+ |  +---------------+ |  +-------------+
+               IF/ID              ID/EX        ^       EX/WB      |
+                                               |                  |
+                                     +-------------------+        |
+                                     |  Forwarding Unit  |<-------+
+                                     +-------------------+
 ```
+
+The full block diagram is in [`docs/NEW Pipelined_Multimedia_Unit_Design.drawio`](docs/NEW%20Pipelined_Multimedia_Unit_Design.drawio). In the diagram's signal names, an `-i` suffix means a register *index* (e.g. `rs1i`) and `-v` means the register's *value*.
 
 ### Modules
 
 | Module | File | Description |
 |---|---|---|
-| Instruction buffer | `src/instr_buffer.v` | Stores the program and supplies one instruction per cycle |
-| Register file | `src/register_file.v` | Multi-port register storage with loadi support |
-| Control register | `src/control_register.v` | `[Holds control/status state, how it is written and read]` |
-| Multimedia ALU | `src/multimedia_alu.v` | Merged ALU for R3, R4, and loadi operations |
-| Forwarding unit | `src/forwarding_unit.v` | Detects hazards and selects forwarded operands |
-| Pipeline registers | `src/pipeline_regs.v` | IF/ID, ID/EX, EX/WB latches |
-| Top level | `src/top.v` | Connects all stages |
+| `instr_buffer` | `src/instruction_buffer.v` | 64 × 25-bit instruction memory loaded from `program.hex` at simulation start. 6-bit PC that issues one instruction per cycle and is cleared on reset. |
+| `register_file` | `src/register_file.v` | 32 × 128-bit registers. Reads `rs1`, `rs2`, `rs3` and `rd` combinationally in ID, writes on the clock edge in WB when `regWrt` is set, and clears every register on reset. Outputs `rd_index_ID` (the destination index in ID) and takes `rd_index_WB` (the destination index in WB). |
+| `multimedia_alu` | `src/multimedia_alu.v` | Single combinational ALU for LI, R3 and R4. Holds the forwarding muxes that pick between the register-file value and the forwarded result for each source operand. Sets `regWrt` low for NOP. |
+| `fwd_unit` | `src/forwarding_unit.v` | Compares the WB destination index with the EX source indices (`rs1i`/`rs2i`/`rs3i`) and raises `fwd_sel1..3` when a match is about to be written. |
+| `IF_ID`, `ID_EX`, `EX_WB` | `src/pipeline_regs.v` | Pipeline latches. `ID_EX` carries the operand values, `rd`, the instruction, and the destination and source indices. `EX_WB` carries the result, `regWrt` and the destination index. |
+| `top` | `src/top.v` | Top-level integration. **Empty for now.** |
 
-*(Update the file names to match your repo.)*
+### Design changes from the original VHDL version
 
-### Control Register
-
-`[Describe the control register: its width, the fields or bits it contains, which stage writes it, which stages read it, and its reset value.]`
-
-| Bit(s) | Name | Description |
-|---|---|---|
-| `[x:y]` | `[field]` | `[meaning]` |
-
-## Design Notes
-
-**Redesign from the original VHDL version**
-
-- **Merge ALU.** The original design used separate files for R3, R4, and loadi instructions. These are now one ALU with opcode-based operation selection, which removes duplicated logic and simplifies the datapath.
-- **Integrat load-immediate.** Previously, load-immediate was implemented as a separate entity/architecture outside the register file. It is now handled through the register file's normal write path.
-- **Correct datapath issues** identified in the original block diagram (`Pipelined_Multimedia_Unit_Design.drawio`).
+- **Merged ALU.** The original had separate entities for R3, R4 and LI. They are now one ALU that picks the operation from the opcode, which removes duplicated logic.
+- **Load immediate through the normal datapath.** LI used to be a separate entity outside the register file. Now the ALU builds the new `rd` value (old `rd` with one 16-bit field replaced) and it goes through the normal write-back path. That is why `rd`'s value and index travel down the pipeline.
+- **Forwarding unit added**, with the operand muxes in the Execute stage.
+- **Datapath corrections** to the original block diagram.
 
 ## Instruction Set
 
-| Format | Description | Example operations |
-|---|---|---|
-| Load immediate | Write an immediate into a register field | `loadi` |
-| R3 | `rd = f(rs1, rs2)` | `[add, sub, and, or, shifts, ...]` |
-| R4 | `rd = f(rs1, rs2, rs3)` | `[multiply-add, multiply-subtract, ...]` |
+All instructions are 25 bits. `rd` is always `instr[4:0]`.
 
-*(Add the instruction encoding table and opcode map here.)*
+### Encoding
+
+| Format | [24] | [23] | [22:21] | [20] | [19:15] | [14:10] | [9:5] | [4:0] |
+|---|---|---|---|---|---|---|---|---|
+| LI | `0` | index[2] | index[1:0] | imm[15] | imm[14:10] | imm[9:5] | imm[4:0] | rd |
+| R4 | `1` | `0` | op[2:1] | op[0] | rs3 | rs2 | rs1 | rd |
+| R3 | `1` | `1` | opcode[7:6] | opcode[5] | opcode[4:0] | rs2 | rs1 | rd |
+
+- **LI:** `index = instr[23:21]` picks the 16-bit field, `imm = instr[20:5]`
+- **R4:** `op = instr[22:20]` = {long, subtract, high}
+- **R3:** `opcode = instr[22:15]`; only `opcode[3:0]` is decoded
+
+### R4 operations
+
+| Bit | Meaning when 0 | Meaning when 1 |
+|---|---|---|
+| `op[2]` long | 16-bit multiplicands, four 32-bit lanes | 32-bit multiplicands, two 64-bit lanes |
+| `op[1]` sub | `rs1 + rs2 × rs3` | `rs1 − rs2 × rs3` |
+| `op[0]` high | uses the low half of each lane of rs2/rs3 | uses the high half of each lane of rs2/rs3 |
+
+Results saturate to the most positive or most negative value of the lane.
+
+### R3 operations (`opcode[3:0]`)
+
+| Code | Mnemonic | Operation |
+|---|---|---|
+| 0 | `NOP` | No operation (no register write) |
+| 1 | `ABSDB` | Absolute difference of unsigned bytes (16 lanes) |
+| 2 | `AU` | Add word, unsigned (4 × 32-bit) |
+| 3 | `CNT1W` | Count ones in each word |
+| 4 | `AHS` | Add halfword, saturated (8 × 16-bit, signed) |
+| 5 | `AND` | Bitwise AND |
+| 6 | `BCW` | Broadcast the low word of rs1 to all four words |
+| 7 | `MAXWS` | Maximum signed word |
+| 8 | `MINWS` | Minimum signed word |
+| 9 | `MLHU` | Multiply low halfwords, unsigned (16 × 16 → 32 per word) |
+| 10 | `MLHCU` | Multiply low halfwords by the 5-bit constant in the rs2 field, unsigned |
+| 11 | `OR` | Bitwise OR |
+| 12 | `CNTLZ` | Count leading zeros in each word |
+| 13 | `ROTW` | Rotate each word of rs1 right by the low 5 bits of the matching word of rs2 |
+| 14 | `SFWU` | Subtract word, unsigned: `rs2 − rs1` |
+| 15 | `SFHS` | Subtract halfword, saturated: `rs2 − rs1` (8 × 16-bit, signed) |
 
 ## Getting Started
 
 ### Prerequisites
 
-- `[Simulator, e.g. Icarus Verilog / ModelSim / Vivado / Verilator]`
-- `[Waveform viewer, e.g. GTKWave]`
+- [Verilator](https://www.veripool.org/verilator/) 5.x (the sources use SystemVerilog-style `for (int i ...)` loops, and `--binary` / timing support is needed)
+- [GTKWave](https://gtkwave.sourceforge.net/) to view waveforms
 
-### Build and Simulate
+### Build and simulate
 
 ```bash
-# Example with Icarus Verilog
-iverilog -o sim tb/tb_top.v src/*.v
-vvp sim
-gtkwave dump.vcd
+make run
 ```
 
-### Running a Program
+This Verilates `src/*.v` with tracing into `obj_dir/`, runs `./obj_dir/sim`, and opens `wave.vcd` in GTKWave. In VS Code, the default build task (`sim`) runs the same target.
 
-Place your program in `[program.mem / instruction file]`, then run the top-level testbench. The instruction buffer is loaded at simulation start.
+> `make run` expects a top-level module named `tb`. There is no testbench yet, so this target will not build until one exists. When you add one under `tb/`, add `tb/*.v` to the Verilator command in the `Makefile`.
 
-## Verification
+### Programs
 
-Each module has its own testbench in `tb/`, and `tb_top.v` runs full programs through the pipeline. Tests cover:
-
-- Register file reads, writes, and load-immediate
-- Control register reset value, writes, and reads
-- Each ALU operation across R3, R4, and loadi
-- Forwarding for back-to-back dependent instructions
-- Pipeline behavior with mixed instruction sequences
+`instr_buffer` reads `program.hex` from the directory the simulation runs in: one hex instruction per line, up to 64 instructions. Only the low 25 bits of each value are used, and lines that don't parse are skipped.
 
 ## Repository Structure
 
 ```
 .
-├── src/        # Verilog source
-├── tb/         # Testbenches
-├── docs/       # Block diagrams and design notes
+├── src/
+│   ├── instruction_buffer.v   # IF: instruction memory + PC
+│   ├── register_file.v        # ID read / WB write
+│   ├── multimedia_alu.v       # EX: merged ALU + forwarding muxes
+│   ├── forwarding_unit.v      # WB -> EX forwarding select logic
+│   ├── pipeline_regs.v        # IF/ID, ID/EX, EX/WB
+│   └── top.v                  # top-level integration (empty)
+├── tb/                        # testbenches (empty)
+├── docs/                      # draw.io block diagram
+├── Makefile                   # Verilator build + run + GTKWave
 └── README.md
 ```
 
 ## Status
 
-- [x] Redesign planned
-- [x] Register file
+- [x] Redesign planned and block diagram updated (including the forwarding unit)
 - [x] Instruction buffer
-- [ ] Control register
-- [x] Multimedia ALU (merged)
-- [ ] Forwarding unit
-- [ ] Unit test benches
-- [ ] Top-level integration and full-program testing
+- [x] Register file
+- [x] Multimedia ALU, with all LI, R3 and R4 operations written
+- [x] Forwarding unit
+- [x] Pipeline registers
+- [ ] Top-level integration (`src/top.v`)
+- [ ] Unit testbenches
+- [ ] Full-program testbench and `program.hex` test programs
+- [ ] Fix the known issues below
 
 ## Background
 
-Originally built for **ESE 345** Stony Brook in VHDL, then reimplemented in Verilog to improve the design and fix architectural mistakes.
+Originally built for **ESE 345** at Stony Brook University in VHDL, then reimplemented in Verilog to improve the design and fix architectural mistakes.
 
 ## Author
 
-`Felix Nie`
+Felix Nie

@@ -24,8 +24,8 @@ module multimedia_alu (
     assign rs3 = (fwd_sel3) ? rs3_fwd : rs3_og;
 
     wire is_li = ~instr[24];
-    wire is_R3 = (instr[24] && ~instr[23]);
-    wire is_R4 = (instr[24] && instr[23]);
+    wire is_R4 = (instr[24] && ~instr[23]);
+    wire is_R3 = (instr[24] && instr[23]);
 
     // Load immediate instruction fields
     wire [2:0] li_index = instr[23:21];
@@ -41,10 +41,10 @@ module multimedia_alu (
     wire [7:0] r3_opcode = instr[22:15];
 
     // Scratch
-    reg [15:0] ma16, mb16; // 16 bit multiplicands
-    reg [31:0] ma32, mb32; // 32 bit multiplicands
-    reg [31:0] prod32; // 32 bit product
-    reg [63:0] prod64; // 64 bit product
+    reg signed [15:0] ma16, mb16; // 16 bit multiplicands
+    reg signed [31:0] ma32, mb32; // 32 bit multiplicands
+    reg signed [31:0] prod32; // 32 bit product
+    reg signed [63:0] prod64; // 64 bit product
     reg [32:0] acc33, prod33, mac33; // accumulator, product, multiply-accumulate sign extended
     reg [64:0] acc65, prod65, mac65; // mac is full precision sum before saturation
     reg [7:0] aa8, ab8; 
@@ -93,7 +93,7 @@ module multimedia_alu (
                     case (mac65[64:63])
                         2'b01 : result[i*64 +: 64] = 64'h7FFF_FFFF_FFFF_FFFF;
                         2'b10 : result[i*64 +: 64] = 64'h8000_0000_0000_0000;
-                        default : result[i*32 +: 32] = mac65[31:0];
+                        default : result[i*64 +: 64] = mac65[63:0];
                     endcase
                 end
             end
