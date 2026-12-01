@@ -2,7 +2,7 @@
 
 A 4-stage pipelined SIMD multimedia unit written in Verilog. It is a ground-up redo of an earlier VHDL design, with a cleaner architecture, a single merged ALU, and fixes for datapath mistakes in the original.
 
-> **Status:** the individual modules are written, but they are not wired together yet (`src/top.v` is empty) and there are no testbenches yet. See [Status](#status) and [Known Issues](#known-issues).
+> **Status:** the individual modules are written, but they are not wired together yet (`src/top.v` is empty) and there are no testbenches yet. See [Status](#status).
 
 ## Overview
 
