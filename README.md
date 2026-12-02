@@ -145,7 +145,6 @@ This Verilates `src/*.v` with tracing into `obj_dir/`, runs `./obj_dir/sim`, and
 - [ ] Top-level integration (`src/top.v`)
 - [ ] Unit testbenches
 - [ ] Full-program testbench and `program.hex` test programs
-- [ ] Fix the known issues below
 
 ## Background
 
