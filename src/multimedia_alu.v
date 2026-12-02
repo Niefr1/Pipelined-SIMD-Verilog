@@ -167,9 +167,8 @@ module multimedia_alu (
                 end
                 ROTW : begin
                     for (int i = 0; i < 4; i = i + 1) begin
-                        // reused count
-                        for (count = {27'd0, rs2[i*32 +: 5]}; count > 0; count = count - 1)
-                            result[i*32 +: 32] = {rs1[i*32], rs1[i*32+1 +: 31]};
+                        count = {27'd0, rs2[i*32 +: 5]};
+                        result[i*32 +: 32] = (rs1[i*32 +: 32] >> count) | (rs1[i*32 +: 32] << (32 - count));
                     end
                 end
                 SFWU : begin
