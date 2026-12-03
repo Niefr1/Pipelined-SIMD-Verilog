@@ -159,6 +159,10 @@ This Verilates `src/*.v` and `tb/*.v` with tracing into `obj_dir/`, runs `./obj_
 
 Originally built for **ESE 345** at Stony Brook University in VHDL, then reimplemented in Verilog to improve the design and fix architectural mistakes.
 
+## AI Usage
+
+Claude was/is used for debugging linting errors, debugging verilog syntax errors, updating readme, and optimization of verilog. Claude was not used in designing, diagraming, or managing the project. As the project is aimed for learning and showcasing design skills, I've limited AI usage to strictly debugging and grunt work for this project.   
+
 ## Author
 
 Felix Nie
