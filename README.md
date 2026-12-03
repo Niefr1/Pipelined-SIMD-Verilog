@@ -2,7 +2,7 @@
 
 A 4-stage pipelined SIMD multimedia unit written in Verilog. It is a ground-up redo of an earlier VHDL design, with a cleaner architecture, a single merged ALU, and fixes for datapath mistakes in the original.
 
-> **Status:** the individual modules are written, but they are not wired together yet (`src/top.v` is empty) and there are no testbenches yet. See [Status](#status).
+> **Status:** all modules are written and wired together in `src/top_level.v`, which lints clean. There are no testbenches yet, so the full pipeline has not been simulated. See [Status](#status).
 
 ## Overview
 
@@ -35,12 +35,14 @@ The full block diagram is in [`docs/NEW Pipelined_Multimedia_Unit_Design.drawio`
 
 | Module | File | Description |
 |---|---|---|
-| `instr_buffer` | `src/instruction_buffer.v` | 64 × 25-bit instruction memory loaded from `program.hex` at simulation start. 6-bit PC that issues one instruction per cycle and is cleared on reset. |
+| `instr_buffer` | `src/instr_buffer.v` | 64 × 25-bit instruction memory loaded from `program.hex` at simulation start. 6-bit PC that issues one instruction per cycle and is cleared on reset. |
 | `register_file` | `src/register_file.v` | 32 × 128-bit registers. Reads `rs1`, `rs2`, `rs3` and `rd` combinationally in ID, writes on the clock edge in WB when `regWrt` is set, and clears every register on reset. Outputs `rd_index_ID` (the destination index in ID) and takes `rd_index_WB` (the destination index in WB). |
 | `multimedia_alu` | `src/multimedia_alu.v` | Single combinational ALU for LI, R3 and R4. Holds the forwarding muxes that pick between the register-file value and the forwarded result for each source operand. Sets `regWrt` low for NOP. |
-| `fwd_unit` | `src/forwarding_unit.v` | Compares the WB destination index with the EX source indices (`rs1i`/`rs2i`/`rs3i`) and raises `fwd_sel1..3` when a match is about to be written. |
-| `IF_ID`, `ID_EX`, `EX_WB` | `src/pipeline_regs.v` | Pipeline latches. `ID_EX` carries the operand values, `rd`, the instruction, and the destination and source indices. `EX_WB` carries the result, `regWrt` and the destination index. |
-| `top` | `src/top.v` | Top-level integration. **Empty for now.** |
+| `fwd_unit` | `src/fwd_unit.v` | Compares the WB destination index with the EX source indices (`rs1i`/`rs2i`/`rs3i`) and raises `fwd_sel1..3` when a match is about to be written. |
+| `IF_ID`, `ID_EX`, `EX_WB` | `src/IF_ID.v`, `src/ID_EX.v`, `src/EX_WB.v` | Pipeline latches. `ID_EX` carries the operand values, `rd`, the instruction, and the destination and source indices. `EX_WB` carries the result, `regWrt` and the destination index. |
+| `top_level` | `src/top_level.v` | Top-level integration. Instantiates and wires every stage; `clk` and `reset` are its only inputs. Wires are named `STAGE_signal` (e.g. `EX_rs1`, `WB_result`). |
+
+Each file holds exactly one module and is named after it, so tools that look up modules by file name (such as editor linters) can find them.
 
 ### Design changes from the original VHDL version
 
@@ -109,9 +111,13 @@ Results saturate to the most positive or most negative value of the lane.
 make run
 ```
 
-This Verilates `src/*.v` with tracing into `obj_dir/`, runs `./obj_dir/sim`, and opens `wave.vcd` in GTKWave. In VS Code, the default build task (`sim`) runs the same target.
+This Verilates `src/*.v` and `tb/*.v` with tracing into `obj_dir/`, runs `./obj_dir/sim`, and opens `wave.vcd` in GTKWave. In VS Code, the default build task (`sim`) runs the same target.
 
-> `make run` expects a top-level module named `tb`. There is no testbench yet, so this target will not build until one exists. When you add one under `tb/`, add `tb/*.v` to the Verilator command in the `Makefile`.
+> `make run` expects a top-level module named `tb` in `tb/`. There is no testbench yet, so this target will not build until one exists. To lint the design on its own:
+>
+> ```bash
+> verilator --lint-only -Wall -Wno-EOFNEWLINE -Wno-UNUSEDSIGNAL -Wno-BLKSEQ --top-module top_level src/*.v
+> ```
 
 ### Programs
 
@@ -122,12 +128,14 @@ This Verilates `src/*.v` with tracing into `obj_dir/`, runs `./obj_dir/sim`, and
 ```
 .
 ├── src/
-│   ├── instruction_buffer.v   # IF: instruction memory + PC
+│   ├── instr_buffer.v         # IF: instruction memory + PC
+│   ├── IF_ID.v                # IF/ID pipeline register
 │   ├── register_file.v        # ID read / WB write
+│   ├── ID_EX.v                # ID/EX pipeline register
 │   ├── multimedia_alu.v       # EX: merged ALU + forwarding muxes
-│   ├── forwarding_unit.v      # WB -> EX forwarding select logic
-│   ├── pipeline_regs.v        # IF/ID, ID/EX, EX/WB
-│   └── top.v                  # top-level integration (empty)
+│   ├── fwd_unit.v             # EX: WB -> EX forwarding select logic
+│   ├── EX_WB.v                # EX/WB pipeline register
+│   └── top_level.v            # top-level integration
 ├── tb/                        # testbenches (empty)
 ├── docs/                      # draw.io block diagram
 ├── Makefile                   # Verilator build + run + GTKWave
@@ -142,7 +150,8 @@ This Verilates `src/*.v` with tracing into `obj_dir/`, runs `./obj_dir/sim`, and
 - [x] Multimedia ALU, with all LI, R3 and R4 operations written
 - [x] Forwarding unit
 - [x] Pipeline registers
-- [ ] Top-level integration (`src/top.v`)
+- [x] Top-level wiring (`src/top_level.v`), lint clean
+- [ ] Integration fixes: LI reading old `rd`, R3 reads using the write-first bypass, forwarding `rd`, pipeline register reset and bubbles
 - [ ] Unit testbenches
 - [ ] Full-program testbench and `program.hex` test programs
 
