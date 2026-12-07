@@ -2,7 +2,7 @@
 
 A 4-stage pipelined SIMD multimedia unit written in Verilog. It is a ground-up redo of an earlier VHDL design, with a cleaner architecture, a single merged ALU, and fixes for datapath mistakes in the original.
 
-> **Status:** all modules are written and wired together in `src/top_level.v`, which lints clean. There are no testbenches yet, so the full pipeline has not been simulated. See [Status](#status).
+> **Status:** all modules are written and wired together in `src/top_level.v`, which lints clean. There are no testbenches yet, so the full pipeline has not been simulated. The next goal is verification with SystemVerilog UVM testbenches, see [Verification Plan](#verification-plan) and [Status](#status).
 
 ## Overview
 
@@ -104,6 +104,7 @@ Results saturate to the most positive or most negative value of the lane.
 
 - [Verilator](https://www.veripool.org/verilator/) 5.x (the sources use SystemVerilog-style `for (int i ...)` loops, and `--binary` / timing support is needed)
 - [GTKWave](https://gtkwave.sourceforge.net/) to view waveforms
+- *(planned, for the UVM testbenches)* the [Accellera UVM library](https://www.accellera.org/downloads/standards/uvm) (1800.2-2020) and Verilator's constrained-randomization support, which needs the `z3` SMT solver
 
 ### Build and simulate
 
@@ -123,6 +124,36 @@ This Verilates `src/*.v` and `tb/*.v` with tracing into `obj_dir/`, runs `./obj_
 
 `instr_buffer` reads `program.hex` from the directory the simulation runs in: one hex instruction per line, up to 64 instructions. Only the low 25 bits of each value are used, and lines that don't parse are skipped.
 
+## Verification Plan
+
+> **Planned, not started.** This section describes the goal; no testbench code exists yet.
+
+Every module will get a **SystemVerilog UVM testbench**, simulated with Verilator and the Accellera UVM library. Each testbench follows the standard UVM structure:
+
+- **Interface:** the bundle of DUT pins that the testbench classes drive and sample
+- **Agent:** a sequencer, a driver (drives the pins) and a monitor (samples the pins)
+- **Sequences:** constrained-random stimulus plus directed corner cases (saturation, wrap-around, hazards)
+- **Scoreboard:** a reference model written **from the instruction set spec in this README, not from the RTL**, that predicts each output and flags mismatches
+- **Tests:** select which sequences run, chosen at run time with `+UVM_TESTNAME`
+
+### Per-module plan
+
+| DUT | Kind | What the testbench checks |
+|---|---|---|
+| `multimedia_alu` | Combinational | Every LI, R3 and R4 operation against a reference model, including saturation and the forwarding muxes |
+| `fwd_unit` | Combinational | `fwd_sel1..3` raised exactly when `regWrt` is set and the WB index matches an EX source index |
+| `IF_ID`, `ID_EX`, `EX_WB` | Sequential | Each output equals the input from the previous clock edge; behavior before the first edge and after reset |
+| `register_file` | Combinational read, clocked write | Reads and writes against a shadow copy of the 32 registers; reset clears all; same-cycle write/read bypass for each format |
+| `instr_buffer` | Sequential | Instructions come out in `program.hex` order, one per cycle, wrapping from 63 to 0, and restart from address 0 after reset |
+| `top_level` | Full pipeline | Random and targeted programs are loaded into the instruction buffer; every register write-back is compared with an in-order instruction-set model, which checks forwarding and hazards end to end |
+
+The unit testbenches come first, starting with the ALU. The full-pipeline testbench reuses the ALU reference model, and it is expected to expose the open integration fixes listed under [Status](#status).
+
+### Build notes
+
+- UVM testbenches need their own build target, separate from `make run`, because they compile the UVM package and use `+define+UVM_NO_DPI` under Verilator.
+- Coverage (`verilator --coverage`) can later show which instructions and corner cases the random tests have reached.
+
 ## Repository Structure
 
 ```
@@ -136,7 +167,7 @@ This Verilates `src/*.v` and `tb/*.v` with tracing into `obj_dir/`, runs `./obj_
 │   ├── fwd_unit.v             # EX: WB -> EX forwarding select logic
 │   ├── EX_WB.v                # EX/WB pipeline register
 │   └── top_level.v            # top-level integration
-├── tb/                        # testbenches (empty)
+├── tb/                        # UVM testbenches (planned, empty)
 ├── docs/                      # draw.io block diagram
 ├── Makefile                   # Verilator build + run + GTKWave
 └── README.md
@@ -152,8 +183,10 @@ This Verilates `src/*.v` and `tb/*.v` with tracing into `obj_dir/`, runs `./obj_
 - [x] Pipeline registers
 - [x] Top-level wiring (`src/top_level.v`), lint clean
 - [ ] Integration fixes: LI reading old `rd`, R3 reads using the write-first bypass, forwarding `rd`, pipeline register reset and bubbles
-- [ ] Unit testbenches
-- [ ] Full-program testbench and `program.hex` test programs
+- [ ] UVM build flow (Verilator + Accellera UVM)
+- [ ] UVM unit testbenches: `multimedia_alu`, `fwd_unit`, pipeline registers, `register_file`, `instr_buffer`
+- [ ] UVM full-pipeline testbench for `top_level`, with random and targeted test programs
+- [ ] Functional coverage of all instructions and corner cases
 
 ## Background
 
@@ -161,7 +194,7 @@ Originally built for **ESE 345** at Stony Brook University in VHDL, then reimple
 
 ## AI Usage
 
-Claude was/is used for debugging linting errors, debugging verilog syntax errors, updating readme, and optimization of verilog. Claude was not used in designing, diagraming, or managing the project. As the project is aimed for learning and showcasing design skills, I've limited AI usage to strictly debugging and grunt work for this project.   
+Claude was/is used for debugging linting errors, debugging verilog syntax errors, updating readme, learning UVM, and optimization of verilog. Claude was not used in designing, diagraming, or managing the project. As the project is aimed for learning and showcasing design skills, I've limited AI usage to strictly debugging, grunt work, and education for this project.   
 
 ## Author
 
