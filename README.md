@@ -2,7 +2,7 @@
 
 A 4-stage pipelined SIMD multimedia unit written in Verilog. It is a ground-up redo of an earlier VHDL design, with a cleaner architecture, a single merged ALU, and fixes for datapath mistakes in the original.
 
-> **Status:** all modules are written and wired together in `src/top_level.v`, which lints clean. There are no testbenches yet, so the full pipeline has not been simulated. The next goal is verification with SystemVerilog UVM testbenches, see [Verification Plan](#verification-plan) and [Status](#status).
+> **Status:** all modules are written and wired together in `src/top_level.v`, which lints clean. Verification with SystemVerilog UVM testbenches is in progress, starting with the ALU: its agent, environment, sequences and reference model are written, and its top-level testbench module is next. The full pipeline has not been simulated yet. See [Verification Plan](#verification-plan) and [Status](#status).
 
 ## Overview
 
@@ -102,19 +102,25 @@ Results saturate to the most positive or most negative value of the lane.
 
 ### Prerequisites
 
-- [Verilator](https://www.veripool.org/verilator/) 5.x (the sources use SystemVerilog-style `for (int i ...)` loops, and `--binary` / timing support is needed)
-- [GTKWave](https://gtkwave.sourceforge.net/) to view waveforms
-- *(planned, for the UVM testbenches)* the [Accellera UVM library](https://www.accellera.org/downloads/standards/uvm) (1800.2-2020) and Verilator's constrained-randomization support, which needs the `z3` SMT solver
+- [Verilator](https://www.veripool.org/verilator/) 5.x with `--binary` / timing support (developed with 5.052; the sources use SystemVerilog-style `for (int i ...)` loops)
+- The [Accellera UVM library](https://www.accellera.org/downloads/standards/uvm) (1800.2-2020), compiled under Verilator with `+define+UVM_NO_DPI`
+- The `z3` SMT solver, which Verilator needs for constrained `randomize()`
+- *(optional)* [GTKWave](https://gtkwave.sourceforge.net/) to view waveforms. Waveform dumping is not set up in the UVM flow yet.
 
 ### Build and simulate
 
 ```bash
-make run
+make run                                  # build and run the ALU UVM testbench (alu_base_test)
+make run UVM_TESTNAME=<test>              # run a different test
+make clean                                # remove obj_dir/
 ```
 
-This Verilates `src/*.v` and `tb/*.v` with tracing into `obj_dir/`, runs `./obj_dir/sim`, and opens `wave.vcd` in GTKWave. In VS Code, the default build task (`sim`) runs the same target.
+`make build` compiles the UVM package, the shared and ALU testbench packages, `src/multimedia_alu.v` and `tb/alu/alu_tb_top.sv` into `obj_dir/sim`. `make run` then runs it with `+UVM_TESTNAME`. In VS Code, the default build task (`sim`) runs `make run`.
 
-> `make run` expects a top-level module named `tb` in `tb/`. There is no testbench yet, so this target will not build until one exists. To lint the design on its own:
+- The Makefile expects Verilator at `~/tools/verilator-5.052/bin/verilator`. The UVM source path is `UVM_HOME`, which defaults to `~/tools/uvm/1800.2-2020.3.2/src` and can be overridden: `make run UVM_HOME=/path/to/uvm/src`.
+- A build compiles all of UVM and takes a few minutes. It uses `-j 4` to limit memory use.
+
+> The ALU testbench top (`tb/alu/alu_tb_top.sv`) is still being written, so `make run` does not complete yet. To lint the design on its own:
 >
 > ```bash
 > verilator --lint-only -Wall -Wno-EOFNEWLINE -Wno-UNUSEDSIGNAL -Wno-BLKSEQ --top-module top_level src/*.v
@@ -126,7 +132,7 @@ This Verilates `src/*.v` and `tb/*.v` with tracing into `obj_dir/`, runs `./obj_
 
 ## Verification Plan
 
-> **Planned, not started.** This section describes the goal; no testbench code exists yet.
+> **In progress.** The ALU testbench is being written; the other testbenches are planned.
 
 Every module will get a **SystemVerilog UVM testbench**, simulated with Verilator and the Accellera UVM library. Each testbench follows the standard UVM structure:
 
@@ -135,6 +141,20 @@ Every module will get a **SystemVerilog UVM testbench**, simulated with Verilato
 - **Sequences:** constrained-random stimulus plus directed corner cases (saturation, wrap-around, hazards)
 - **Scoreboard:** a reference model written **from the instruction set spec in this README, not from the RTL**, that predicts each output and flags mismatches
 - **Tests:** select which sequences run, chosen at run time with `+UVM_TESTNAME`
+
+### Testbench layout
+
+Each testbench lives in its own folder under `tb/` and builds into its own simulation:
+
+| File | Contents |
+|---|---|
+| `tb/common/simd_isa_pkg.sv` | Shared ISA definitions (such as the R3 opcode enum), imported by every testbench that decodes instructions |
+| `tb/<module>/<module>_if.sv` | Interface: the DUT's pins, plus a testbench-only `valid` flag |
+| `tb/<module>/<module>_agent_pkg.sv` | Transaction, sequences, sequencer, driver, monitor and agent: everything that drives and watches the pins, so the agent can be reused passively in the full-pipeline testbench |
+| `tb/<module>/<module>_env_pkg.sv` | Scoreboard with the reference model, environment, and tests |
+| `tb/<module>/<module>_tb_top.sv` | Top module: clock, DUT instance, `uvm_config_db` setup and `run_test()` |
+
+Packages are compiled in dependency order: `uvm_pkg`, then `simd_isa_pkg`, then the interface, the agent package, the env package, the DUT and the top module.
 
 ### Per-module plan
 
@@ -151,7 +171,7 @@ The unit testbenches come first, starting with the ALU. The full-pipeline testbe
 
 ### Build notes
 
-- UVM testbenches need their own build target, separate from `make run`, because they compile the UVM package and use `+define+UVM_NO_DPI` under Verilator.
+- UVM builds compile the UVM package with `+define+UVM_NO_DPI` under Verilator. The Makefile currently builds the ALU testbench; it will take a testbench name as more testbenches are added.
 - Coverage (`verilator --coverage`) can later show which instructions and corner cases the random tests have reached.
 
 ## Repository Structure
@@ -167,9 +187,16 @@ The unit testbenches come first, starting with the ALU. The full-pipeline testbe
 │   ├── fwd_unit.v             # EX: WB -> EX forwarding select logic
 │   ├── EX_WB.v                # EX/WB pipeline register
 │   └── top_level.v            # top-level integration
-├── tb/                        # UVM testbenches (planned, empty)
+├── tb/                        # UVM testbenches
+│   ├── common/
+│   │   └── simd_isa_pkg.sv    # shared ISA definitions
+│   └── alu/                   # multimedia_alu testbench (in progress)
+│       ├── alu_if.sv
+│       ├── alu_agent_pkg.sv
+│       ├── alu_env_pkg.sv
+│       └── alu_tb_top.sv
 ├── docs/                      # draw.io block diagram
-├── Makefile                   # Verilator build + run + GTKWave
+├── Makefile                   # Verilator + UVM build and run
 └── README.md
 ```
 
@@ -183,9 +210,19 @@ The unit testbenches come first, starting with the ALU. The full-pipeline testbe
 - [x] Pipeline registers
 - [x] Top-level wiring (`src/top_level.v`), lint clean
 - [ ] Integration fixes: LI reading old `rd`, R3 reads using the write-first bypass, forwarding `rd`, pipeline register reset and bubbles
-- [ ] UVM build flow (Verilator + Accellera UVM)
-- [ ] UVM unit testbenches: `multimedia_alu`, `fwd_unit`, pipeline registers, `register_file`, `instr_buffer`
-- [ ] UVM full-pipeline testbench for `top_level`, with random and targeted test programs
+- [x] UVM toolchain (Verilator 5.052, Accellera UVM 1800.2-2020, `z3`) and Makefile build/run targets
+- [x] Testbench layout: per-module folders, shared `simd_isa_pkg`, separate agent and env packages
+- [ ] UVM testbench: `multimedia_alu`
+  - [x] Interface, transaction, sequences (LI, R3, R4, AHS saturation), driver, monitor, agent
+  - [x] Scoreboard with a reference model for all LI, R3 and R4 operations, and an environment and base test
+  - [ ] Top-level testbench module (`alu_tb_top.sv`): DUT instance, `uvm_config_db`, `run_test()`
+  - [ ] First passing run, plus a deliberately broken model to confirm the checks can fail
+  - [ ] Directed R4 corner cases (overflow, underflow, −32768 × −32768, exact limits)
+- [ ] UVM testbench: `fwd_unit`
+- [ ] UVM testbenches: pipeline registers (`IF_ID`, `ID_EX`, `EX_WB`)
+- [ ] UVM testbench: `register_file`
+- [ ] UVM testbench: `instr_buffer`
+- [ ] UVM full-pipeline testbench for `top_level`, with random and targeted test programs, reusing the ALU reference model
 - [ ] Functional coverage of all instructions and corner cases
 
 ## Background
