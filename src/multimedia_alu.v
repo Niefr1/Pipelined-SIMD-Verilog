@@ -27,7 +27,8 @@ module multimedia_alu (
     wire is_R4 = (instr[24] && ~instr[23]);
     wire is_R3 = (instr[24] && instr[23]);
 
-    // Load immediate instruction fields
+// Load immediate instruction fields     \
+  
     wire [2:0] li_index = instr[23:21];
     wire [15:0] li_immediate = instr[20:5];
 
@@ -47,7 +48,6 @@ module multimedia_alu (
     reg signed [63:0] prod64; // 64 bit product
     reg [32:0] acc33, prod33, mac33; // accumulator, product, multiply-accumulate sign extended
     reg [64:0] acc65, prod65, mac65; // mac is full precision sum before saturation
-    reg [7:0] aa8, ab8; 
     reg [16:0] s17;
     reg found;
     integer count;
