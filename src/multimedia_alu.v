@@ -6,10 +6,12 @@ module multimedia_alu (
     input wire [127:0] rs2_og,
     input wire [127:0] rs3_fwd,
     input wire [127:0] rs3_og,
-    input wire [127:0] rd,
+    input wire [127:0] rd_fwd,
+    input wire [127:0] rd_og,
     input wire fwd_sel1,
     input wire fwd_sel2,
     input wire fwd_sel3,
+    input wire fwd_sel4,
     output reg [127:0] result,
     output reg regWrt
 );
@@ -17,11 +19,13 @@ module multimedia_alu (
     wire [127:0] rs1;
     wire [127:0] rs2;
     wire [127:0] rs3;
+    wire [127:0] rd;
     
     // Muxes
     assign rs1 = (fwd_sel1) ? rs1_fwd : rs1_og;
     assign rs2 = (fwd_sel2) ? rs2_fwd : rs2_og;
     assign rs3 = (fwd_sel3) ? rs3_fwd : rs3_og;
+    assign rd = (fwd_sel4) ? rd_fwd : rd_og;
 
     wire is_li = ~instr[24];
     wire is_R4 = (instr[24] && ~instr[23]);
