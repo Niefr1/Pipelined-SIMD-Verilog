@@ -32,6 +32,7 @@ module top_level (
     wire EX_fwd_sel1;
     wire EX_fwd_sel2;
     wire EX_fwd_sel3;
+    wire EX_fwd_sel4;
     wire [127:0] EX_result_fwd;
     // ALU outputs
     wire [127:0] EX_result;
@@ -105,10 +106,12 @@ module top_level (
         .ex_rs1i   (EX_rs1i),
         .ex_rs2i   (EX_rs2i),
         .ex_rs3i   (EX_rs3i),
+        .ex_rdi    (EX_rdi),
         .regWrt    (WB_regWrt),
         .fwd_sel1  (EX_fwd_sel1),
         .fwd_sel2  (EX_fwd_sel2),
         .fwd_sel3  (EX_fwd_sel3),
+        .fwd_sel4  (EX_fwd_sel4),
         .result_fwd(EX_result_fwd)
     );
 
@@ -120,10 +123,12 @@ module top_level (
         .rs2_og  (EX_rs2),
         .rs3_fwd (EX_result_fwd),
         .rs3_og  (EX_rs3),
-        .rd      (EX_rd),
+        .rd_fwd  (EX_result_fwd),
+        .rd_og   (EX_rd),
         .fwd_sel1(EX_fwd_sel1),
         .fwd_sel2(EX_fwd_sel2),
         .fwd_sel3(EX_fwd_sel3),
+        .fwd_sel4(EX_fwd_sel4),
         .result  (EX_result),
         .regWrt  (EX_regWrt)
     );
