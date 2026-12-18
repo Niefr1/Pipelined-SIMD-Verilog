@@ -30,15 +30,15 @@ module register_file (
             rs1 = read_reg(instr_in[9:5]);
             rs2 = read_reg(instr_in[14:10]); 
             rs3 = read_reg(instr_in[19:15]);
-            rd = read_reg(instr_in[4:0]); 
         end
 
         // R3
         if (instr_in[24:23] == 2'b11) begin
-            rs1 = registers[instr_in[9:5]];
-            rs2 = registers[instr_in[14:10]];
-            rd = registers[instr_in[4:0]];
+            rs1 = read_reg(instr_in[9:5]);
+            rs2 = read_reg(instr_in[14:10]);
         end
+
+        rd = read_reg(instr_in[4:0]); 
 
     end
 
