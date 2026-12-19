@@ -9,7 +9,6 @@ module instr_buffer (
     initial begin : init_mem
         integer instr_file;
         integer i;
-        integer n;
         integer status;
         reg [8*256-1:0] line_buf;
         reg[31:0] instr_val;
@@ -17,8 +16,8 @@ module instr_buffer (
 
         $display ("Initializing instruction memory from program.hex");
 
-        // Initialize memory to zeros first
-        for (i = 0; i < 64; i = i + 1) instr_mem[i] = 25'b0;
+        // Initialize instructions in memory to NOP first
+        for (i = 0; i < 64; i = i + 1) instr_mem[i] = 25'h1800000;
 
         i = 0;
         instr_file = $fopen("program.hex", "r");
@@ -38,7 +37,7 @@ module instr_buffer (
 
     always @(posedge clk) begin : behavior
         if (reset) begin
-            out <= 25'b0;
+            out <= 25'h1800000;
             program_counter <= 6'b0;
         end else begin
             out <= instr_mem[program_counter];
