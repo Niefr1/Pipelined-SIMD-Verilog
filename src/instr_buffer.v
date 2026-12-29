@@ -3,8 +3,8 @@ module instr_buffer (
     input wire reset,
     output reg [24:0] out
 );
-    reg [5:0] program_counter = 6'd0; // 64 values
-    reg [24:0] instr_mem [63:0]; // 64 instructions, each 25 bits long
+    reg [5:0] program_counter = 6'd0;
+    reg [24:0] instr_mem [63:0]; 
 
     initial begin : init_mem
         integer instr_file;
@@ -16,14 +16,12 @@ module instr_buffer (
 
         $display ("Initializing instruction memory from program.hex");
 
-        // Initialize instructions in memory to NOP first
         for (i = 0; i < 64; i = i + 1) instr_mem[i] = 25'h1800000;
 
         i = 0;
         instr_file = $fopen("program.hex", "r");
 
         while ($fgets(line_buf, instr_file) > 0 && i < 64) begin
-            // Skip blank, whitespace, /r lines
             status = $sscanf(line_buf, "%h", instr_val);
             if (status == 1) begin
                 instr_mem[i] = instr_val[24:0];
