@@ -25,10 +25,12 @@ class alu_driver extends uvm_driver #(alu_tr);
             vif.rs2_og <= tr.rs2_og;
             vif.rs3_fwd <= tr.rs3_fwd;
             vif.rs3_og <= tr.rs3_og;
-            vif.rd <= tr.rd;
+            vif.rd_fwd <= tr.rd_fwd;
+            vif.rd_og <= tr.rd_og;
             vif.fwd_sel1 <= tr.fwd_sel1;
             vif.fwd_sel2 <= tr.fwd_sel2;
             vif.fwd_sel3 <= tr.fwd_sel3;
+            vif.fwd_sel4 <= tr.fwd_sel4;
             vif.valid <= 1;
             seq_item_port.item_done();
         end

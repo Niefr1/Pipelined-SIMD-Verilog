@@ -13,13 +13,15 @@ module alu_tb_top;
         .rs1_fwd(vif.rs1_fwd),
         .rs2_fwd(vif.rs2_fwd),
         .rs3_fwd(vif.rs3_fwd),
+        .rd_fwd(vif.rd_fwd),
         .rs1_og(vif.rs1_og),
         .rs2_og(vif.rs2_og),
         .rs3_og(vif.rs3_og),
-        .rd(vif.rd),
+        .rd_og(vif.rd_og),
         .fwd_sel1(vif.fwd_sel1),
         .fwd_sel2(vif.fwd_sel2),
         .fwd_sel3(vif.fwd_sel3),
+        .fwd_sel4(vif.fwd_sel4),
         .result(vif.result),
         .regWrt(vif.regWrt)
     );

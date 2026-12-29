@@ -10,7 +10,7 @@ class alu_monitor extends uvm_monitor;
     function void build_phase(uvm_phase phase);
         super.build_phase(phase);
         if (!uvm_config_db#(virtual alu_if)::get(this, "", "vif", vif))
-            `uvm_fatal("NOVIF", "Monitor unable to get virtual interface")
+            `uvm_fatal("NOVIF", "alu monitor unable to get virtual interface")
         ap = new("ap", this);
     endfunction
 
@@ -27,10 +27,12 @@ class alu_monitor extends uvm_monitor;
                 tr.rs2_og = vif.rs2_og;
                 tr.rs3_fwd = vif.rs3_fwd;
                 tr.rs3_og = vif.rs3_og;
-                tr.rd = vif.rd;
+                tr.rd_fwd = vif.rd_fwd;
+                tr.rd_og = vif.rd_og;
                 tr.fwd_sel1 = vif.fwd_sel1;
                 tr.fwd_sel2 = vif.fwd_sel2;
                 tr.fwd_sel3 = vif.fwd_sel3;
+                tr.fwd_sel4 = vif.fwd_sel4;
                 tr.result = vif.result;
                 tr.regWrt = vif.regWrt;
                 ap.write(tr);

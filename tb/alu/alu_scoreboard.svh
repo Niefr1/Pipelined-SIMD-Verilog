@@ -16,17 +16,18 @@ class alu_scoreboard extends uvm_scoreboard;
     endfunction
 
     function bit predict(alu_tr tr, output bit [127:0] expected_result, output bit expected_regWrt);
-        bit [127:0] rs1, rs2, rs3;
+        bit [127:0] rs1, rs2, rs3, rd;
         r3_op_e op;
         rs1 = tr.fwd_sel1 ? tr.rs1_fwd : tr.rs1_og;
         rs2 = tr.fwd_sel2 ? tr.rs2_fwd : tr.rs2_og;
         rs3 = tr.fwd_sel3 ? tr.rs3_fwd : tr.rs3_og;
+        rd = tr.fwd_sel4 ? tr.rd_fwd : tr.rd_og;
         expected_result = 128'd0;
         expected_regWrt = 1;
 
         if (tr.instr[24] == 1'b0) begin
             int index = tr.instr[23:21];
-            expected_result = tr.rd;
+            expected_result = rd;
             expected_result[index*16 +: 16] = tr.instr[20:5];
             return 1;
         end
