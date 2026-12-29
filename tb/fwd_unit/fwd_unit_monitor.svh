@@ -1,6 +1,7 @@
 class fwd_unit_monitor extends uvm_monitor;
     `uvm_component_utils(fwd_unit_monitor)
     virtual fwd_unit_if vif;
+    uvm_analysis_port#(fwd_unit_tr) ap;
 
     function new(string name, uvm_component parent);
         super.new(name, parent);

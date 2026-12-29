@@ -11,4 +11,5 @@ interface fwd_unit_if (input logic clk);
     logic fwd_sel3;
     logic fwd_sel4;
     logic [127:0] result_fwd;
+    logic valid;
 endinterface

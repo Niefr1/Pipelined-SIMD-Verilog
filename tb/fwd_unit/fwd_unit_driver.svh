@@ -1,5 +1,5 @@
 class fwd_unit_driver extends uvm_driver #(fwd_unit_tr);
-    `uvm_component_utils(fwd_unit_tr)
+    `uvm_component_utils(fwd_unit_driver)
     virtual fwd_unit_if vif;
 
     function new(string name, uvm_component parent);
@@ -23,11 +23,8 @@ class fwd_unit_driver extends uvm_driver #(fwd_unit_tr);
             vif.ex_rs1i <= tr.ex_rs1i;
             vif.ex_rs2i <= tr.ex_rs2i;
             vif.ex_rs3i <= tr.ex_rs3i;
+            vif.ex_rdi <= tr.ex_rdi;
             vif.regWrt <= tr.regWrt;
-            vif.fwd_sel1 <= tr.fwd_sel1;
-            vif.fwd_sel2 <= tr.fwd_sel2;
-            vif.fwd_sel3 <= tr.fwd_sel3;
-            vif.result_fwd <= tr.result_fwd;
             vif.valid <= 1;
             seq_item_port.item_done();
         end
